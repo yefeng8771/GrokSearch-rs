@@ -247,6 +247,131 @@ More docs:
 
 ---
 
+## Fork notes (yefeng8771)
+
+This repository is a **public fork** of [Episkey-G/GrokSearch-rs](https://github.com/Episkey-G/GrokSearch-rs).
+Upstream remains the source of truth for the Rust MCP binary; this fork adds **Docker packaging** for Streamable HTTP MCP (validated production shape).
+
+### Sync with upstream
+
+```bash
+git remote add upstream https://github.com/Episkey-G/GrokSearch-rs.git   # once
+git fetch upstream
+git merge upstream/main
+git push origin main
+```
+
+Binary releases still come from upstream GitHub Releases / npm `grok-search-rs`.
+Docker images are published from this fork via GitHub Actions to GHCR.
+
+---
+
+## Shape A — stdio MCP (native)
+
+Install the binary (npm or release asset) and point your MCP client at `grok-search-rs` over **stdio**.
+
+```bash
+npm install -g grok-search-rs@0.1.17
+# or download from https://github.com/Episkey-G/GrokSearch-rs/releases
+```
+
+Example client config (Claude Code / Cursor style):
+
+```json
+{
+  "mcpServers": {
+    "grok-search-rs": {
+      "command": "grok-search-rs",
+      "env": {
+        "GROK_SEARCH_API_KEY": "xai-...",
+        "GROK_SEARCH_URL": "https://api.x.ai/v1",
+        "GROK_SEARCH_MODEL": "grok-4"
+      }
+    }
+  }
+}
+```
+
+Tools: `web_search`, `get_sources`, `web_fetch`, `web_map`, `doctor`.
+
+See also [Configuration](docs/CONFIGURATION.md) and `.env.example`.
+
+---
+
+## Shape B — Docker Streamable HTTP MCP
+
+**Shape A in a container:** `mcp-proxy` (HTTP) spawns `grok-search-rs` (stdio).
+This matches common remote MCP clients (e.g. DEEIX) that speak Streamable HTTP, not raw stdio.
+
+```
+Client --HTTP MCP--> mcp-proxy:8000/mcp --stdio--> grok-search-rs
+```
+
+### Quick start (compose)
+
+```bash
+cp .env.example .env
+# edit GROK_SEARCH_API_KEY / URL / MODEL (and optional Tavily / Firecrawl)
+
+docker compose up -d --build
+# MCP endpoint: http://localhost:8000/mcp
+```
+
+Health: mcp-proxy does **not** expose a universal `/health`. The compose file probes TCP `:8000`.
+
+Optional reverse proxy labels: see `docker-compose.traefik.example.yml`.
+
+> **Auth note:** Shape B (mcp-proxy) does **not** implement the ridesnails-style `GROKSEARCH_BEARER_TOKEN` on `/search`. Protect `/mcp` with network policy, reverse-proxy auth, or a private network. Do not expose it publicly without a gateway.
+
+### Pull from GHCR
+
+```bash
+docker pull ghcr.io/yefeng8771/groksearch-rs:latest
+# also: :0.1.17 , :sha-<short>
+```
+
+```yaml
+# override image without building
+services:
+  groksearch:
+    image: ghcr.io/yefeng8771/groksearch-rs:latest
+```
+
+### Env (essentials)
+
+| Variable | Required | Role |
+|----------|----------|------|
+| `GROK_SEARCH_API_KEY` | yes* | Grok / OpenAI-compatible key |
+| `GROK_SEARCH_URL` | recommended | API root (e.g. `https://api.x.ai/v1`) |
+| `GROK_SEARCH_MODEL` | recommended | Model id |
+| `TAVILY_API_KEY` / `TAVILY_BASE_URL` | for fetch/map | Tavily |
+| `FIRECRAWL_API_KEY` / `FIRECRAWL_BASE_URL` | optional | Firecrawl fallback |
+| `MCP_PROXY_HOST` / `MCP_PROXY_PORT` | default 0.0.0.0:8000 | Listen inside container |
+
+\* Or OAuth / OpenAI-compatible vars — see `.env.example`.
+
+### DEEIX / Streamable HTTP clients
+
+1. URL: `http://<host>:8000/mcp` (or HTTPS via Traefik).
+2. Transport: Streamable HTTP MCP.
+3. Expect tools: `web_search`, `get_sources`, `web_fetch`, `web_map`, `doctor`.
+4. No Bearer on mcp-proxy itself unless you add one at the reverse proxy.
+
+### Relation to ridesnails production gateway
+
+| Track | Image / stack | API surface |
+|-------|----------------|-------------|
+| **This fork (Shape A/B packaging)** | `ghcr.io/yefeng8771/groksearch-rs` | MCP `/mcp` + official tools |
+| **ridesnails gateway (legacy HTTP)** | `ghcr.io/ridesnails/groksearch-rs` | `/health` + `/search` (not full official tool set) |
+
+Both can run in parallel during transition. Prefer this fork image when the client is an MCP host (DEEIX, etc.).
+
+Build args (Dockerfile): `GROK_SEARCH_RS_VERSION` (default `0.1.17`), `MCP_PROXY_VERSION` (default `6.5.4`).
+
+CI: `.github/workflows/docker-publish.yml` pushes multi-arch (`linux/amd64`, `linux/arm64`) on `main` / tags / `workflow_dispatch`.
+
+---
+
 ## Acknowledgements
 
 - Inspired by [GuDaStudio/GrokSearch](https://github.com/GuDaStudio/GrokSearch) — the original Python implementation that pioneered the Grok + Tavily + Firecrawl combo this project rewrites in Rust.

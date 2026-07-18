@@ -1,0 +1,24 @@
+# Example Traefik labels for public reverse-proxy (optional).
+# Merge into docker-compose.yml or use as override:
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.example.yml up -d
+#
+# NOTE: This exposes Streamable HTTP MCP (/mcp), NOT the ridesnails /search gateway.
+# Protect the endpoint (IP allowlist, BasicAuth, or private network). mcp-proxy may not
+# implement GROKSEARCH_BEARER_TOKEN; do not assume BWG gateway auth semantics.
+
+services:
+  groksearch:
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.groksearch-mcp.entrypoints=http,https"
+      - "traefik.http.routers.groksearch-mcp.rule=Host(`${X_DOMAIN:-mcp-search.example.com}`)"
+      - "traefik.http.routers.groksearch-mcp.tls=true"
+      - "traefik.http.services.groksearch-mcp.loadbalancer.server.port=8000"
+      - "traefik.http.services.groksearch-mcp.loadbalancer.server.scheme=http"
+
+networks:
+  traefik:
+    external: true
