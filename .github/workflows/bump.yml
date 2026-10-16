@@ -19,7 +19,7 @@ permissions:
 jobs:
   bump:
     name: Bump version to ${{ inputs.version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Validate version
         run: |
