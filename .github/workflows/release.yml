@@ -19,13 +19,13 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-musl
-            os: ubuntu-latest
+            os: ubuntu-24.04
             artifact_name: grok-search-rs
             asset_name: grok-search-rs_Linux_x86_64.tar.gz
             universal: false
             cross: false
           - target: aarch64-unknown-linux-musl
-            os: ubuntu-latest
+            os: ubuntu-24.04
             artifact_name: grok-search-rs
             asset_name: grok-search-rs_Linux_aarch64.tar.gz
             universal: false
